@@ -147,6 +147,43 @@ func TestScan_DoesNotDescendIntoExcludedDir(t *testing.T) {
 	}
 }
 
+// TestScan_ExcludesOnlyConfiguredDirectory asserts that excluding "generated"
+// does not also exclude a sibling directory such as "generated_api".
+func TestScan_ExcludesOnlyConfiguredDirectory(t *testing.T) {
+	projectDir := t.TempDir()
+
+	siblingDir := filepath.Join(projectDir, "generated_api")
+	if err := os.Mkdir(siblingDir, 0o755); err != nil {
+		t.Fatalf("mkdir sibling dir: %v", err)
+	}
+	kept := filepath.Join(siblingDir, "api.go")
+	if err := os.WriteFile(kept, []byte("package api\n"), 0o600); err != nil {
+		t.Fatalf("write kept file: %v", err)
+	}
+
+	excludedDir := filepath.Join(projectDir, "generated")
+	if err := os.Mkdir(excludedDir, 0o755); err != nil {
+		t.Fatalf("mkdir excluded dir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(excludedDir, "dep.go"), []byte("package generated\n"), 0o600); err != nil {
+		t.Fatalf("write excluded file: %v", err)
+	}
+
+	excludePaths := []models.ResolvedPath{{
+		LocalPath: "generated",
+		AbsPath:   excludedDir,
+	}}
+
+	files, err := scanner.NewScanner().Scan(context.Background(), projectDir, "example.com/proj", excludePaths, nil)
+	if err != nil {
+		t.Fatalf("unexpected scan error: %v", err)
+	}
+
+	if len(files) != 1 || files[0].Path != kept {
+		t.Fatalf("expected only %q to be scanned, got %+v", kept, files)
+	}
+}
+
 func TestScanner_NewScanner(t *testing.T) {
 	s := scanner.NewScanner()
 	if s.StdPackagesCount() == 0 {

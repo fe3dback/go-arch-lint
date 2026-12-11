@@ -111,7 +111,7 @@ func (r *Scanner) resolveFile(ctx *resolveContext, path string, d fs.DirEntry, e
 
 	if d.IsDir() {
 		// Skip descending into excluded directories entirely.
-		if r.isExcludedDir(ctx, path) {
+		if r.isExcludedPath(ctx, path) {
 			return filepath.SkipDir
 		}
 		return nil
@@ -124,7 +124,7 @@ func (r *Scanner) resolveFile(ctx *resolveContext, path string, d fs.DirEntry, e
 	return r.parse(ctx, path)
 }
 
-func (r *Scanner) isExcludedDir(ctx *resolveContext, path string) bool {
+func (r *Scanner) isExcludedPath(ctx *resolveContext, path string) bool {
 	for _, excludePath := range ctx.excludePaths {
 		if path == excludePath.AbsPath ||
 			strings.HasPrefix(path, excludePath.AbsPath+string(os.PathSeparator)) {
@@ -140,10 +140,8 @@ func (r *Scanner) inScope(ctx *resolveContext, path string) bool {
 		return false
 	}
 
-	for _, excludePath := range ctx.excludePaths {
-		if strings.HasPrefix(path, excludePath.AbsPath) {
-			return false
-		}
+	if r.isExcludedPath(ctx, path) {
+		return false
 	}
 
 	for _, matcher := range ctx.excludeFileMatchers {
